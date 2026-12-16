@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Природно-хозяйственное районирование России</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    font-family: 'Segoe UI', 'Arial', 'Helvetica', sans-serif;
+    background: #ffffff;
+    color: #1a2b4a;
+    overflow-x: hidden;
+    touch-action: manipulation;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding-bottom: 20px;
+  }
+
+  /* === Верхняя панель === */
+  .top-bar {
+    width: 100%;
+    padding: 20px 28px 16px;
+    background: #f8f9fa;
+    border-bottom: 4px solid #0d2a5c;
+  }
+
+  .title {
+    text-align: center;
+    font-size: clamp(22px, 3.5vw, 42px);
+    font-weight: 800;
+    color: #0d2a5c;
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+    margin-bottom: 14px;
+  }
+
+  .hud {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .hud-item {
+    font-size: clamp(16px, 2vw, 24px);
+    font-weight: 700;
+    color: #0d2a5c;
+    background: #eef3fb;
+    padding: 10px 20px;
+    border-radius: 14px;
+    border: 3px solid #0d2a5c;
+    white-space: nowrap;
+  }
+
+  .timer {
+    color: #b83228;
+    border-color: #b83228;
+    background: #fdecea;
+  }
+
+  .errors {
+    color: #7a3e00;
+    border-color: #d97706;
+    background: #fff4e0;
+  }
+
+  /* === Игровое поле === */
+  .game-area {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    padding: 24px;
+    max-width: 1600px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .column-title {
+    font-size: clamp(18px, 2.2vw, 28px);
+    font-weight: 800;
+    color: #0d2a5c;
+    margin-bottom: 14px;
+    text-align: center;
+    padding: 10px;
+    background: #eef3fb;
+    border-radius: 12px;
+    border: 2px dashed #0d2a5c;
+  }
+
+  /* === Карточки районов === */
+  .cards-column {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .cards-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 200px;
+  }
+
+  .card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #ffffff;
+    padding: 18px 22px;
+    border-radius: 14px;
+    font-size: clamp(16px, 1.8vw, 22px);
+    font-weight: 700;
+    cursor: grab;
+    user-select: none;
+    box-shadow: 0 4px 12px rgba(13, 42, 92, 0.25);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    text-align: center;
+    touch-action: none;
+    position: relative;
+  }
+
+  .card:hover:not(.matched):not(.dragging) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(13, 42, 92, 0.35);
+  }
+
+  .card.dragging {
+    cursor: grabbing;
+    z-index: 1000;
+    box-shadow: 0 15px 40px rgba(13, 42, 92, 0.5);
+    transform: scale(1.05);
+    opacity: 0.95;
+    transition: none;
+  }
+
+  .card.matched {
+    background: linear-gradient(135deg, #2e7d32 0%, #4caf50 100%);
+    cursor: default;
+    box-shadow: 0 4px 12px rgba(46, 125, 50, 0.3);
+  }
+
+  .card.matched::after {
+    content: ' ✓';
+    font-weight: 900;
+  }
+
+  .card.returning {
+    animation: shake 0.5s ease;
+  }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-8px); }
+    80% { transform: translateX(8px); }
+  }
+
+  /* === Блоки описаний === */
+  .descriptions-column {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .descriptions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .description-slot {
+    background: #f8f9fa;
+    border: 3px dashed #a0aec0;
+    border-radius: 14px;
+    padding: 16px 20px;
+    font-size: clamp(14px, 1.5vw, 18px);
+    font-weight: 500;
+    color: #2c3e50;
+    line-height: 1.4;
+    min-height: 80px;
+    display: flex;
+    align-items: center;
+    transition: all 0.25s ease;
+    position: relative;
+  }
+
+  .description-slot.hover {
+    border-color: #667eea;
+    background: #eef3fb;
+    transform: scale(1.02);
+    border-style: solid;
+  }
+
+  .description-slot.correct {
+    border-color: #2e7d32;
+    border-style: solid;
+    background: #e8f5e9;
+    color: #1b5e20;
+    font-weight: 600;
+  }
+
+  .description-slot.wrong {
+    animation: flashRed 0.6s ease;
+  }
+
+  @keyframes flashRed {
+    0%, 100% { background: #f8f9fa; border-color: #a0aec0; }
+    50% { background: #fee2e2; border-color: #dc2626; }
+  }
+
+  .description-slot .slot-label {
+    font-weight: 700;
+    color: #0d2a5c;
+    margin-right: 8px;
+  }
+
+  /* === Итоговый экран === */
+  .final-screen {
+    position: fixed;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.98);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 20px;
+    z-index: 500;
+  }
+
+  .final-screen.visible {
+    display: flex;
+    animation: fadeIn 0.5s ease;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .final-emoji {
+    font-size: clamp(60px, 10vw, 120px);
+    margin-bottom: 20px;
+    animation: bounce 1s ease infinite;
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-15px); }
+  }
+
+  .final-title {
+    font-size: clamp(32px, 5vw, 56px);
+    font-weight: 800;
+    color: #0d2a5c;
+    margin-bottom: 24px;
+  }
+
+  .final-stats {
+    font-size: clamp(20px, 2.5vw, 32px);
+    color: #2c3e50;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+
+  .final-stats strong {
+    color: #0d2a5c;
+    font-size: 1.15em;
+  }
+
+  .restart-btn {
+    margin-top: 36px;
+    padding: 22px 56px;
+    font-size: clamp(22px, 2.8vw, 36px);
+    font-weight: 800;
+    color: #ffffff;
+    background: #2e7d32;
+    border: 4px solid #0d2a5c;
+    border-radius: 20px;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #0d2a5c;
+    font-family: inherit;
+    transition: all 0.2s ease;
+  }
+
+  .restart-btn:hover {
+    background: #388e3c;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 0 #0d2a5c;
+  }
+
+  .restart-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #0d2a5c;
+  }
+
+  /* === Адаптивность === */
+  @media (max-width: 900px) {
+    .game-area {
+      grid-template-columns: 1fr;
+      gap: 16px;
+      padding: 16px;
+    }
+    .top-bar { padding: 14px 16px 12px; }
+    .title { font-size: 22px; margin-bottom: 10px; }
+    .hud-item { padding: 8px 14px; font-size: 15px; }
+  }
+
+  @media (max-width: 480px) {
+    .card { padding: 14px 16px; font-size: 15px; }
+    .description-slot { padding: 12px 14px; font-size: 13px; min-height: 70px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="top-bar">
+  <div class="title">Природно-хозяйственное районирование России</div>
+  <div class="hud">
+    <div class="hud-item progress" id="progress">Собрано 0 из 9</div>
+    <div class="hud-item errors" id="errors">Ошибок: 0</div>
+    <div class="hud-item timer" id="timer">⏱ 00:00</div>
+  </div>
+</div>
+
+<div class="game-area">
+  <div class="cards-column">
+    <div class="column-title">📍 Районы</div>
+    <div class="cards-list" id="cardsList"></div>
+  </div>
+  <div class="descriptions-column">
+    <div class="column-title">📋 Описания</div>
+    <div class="descriptions-list" id="descriptionsList"></div>
+  </div>
+</div>
+
+<div class="final-screen" id="finalScreen">
+  <div class="final-emoji">🏆</div>
+  <div class="final-title">Отличная работа!</div>
+  <div class="final-stats">Время: <strong id="finalTime">00:00</strong></div>
+  <div class="final-stats">Ошибок: <strong id="finalErrors">0</strong></div>
+  <button class="restart-btn" id="restartBtn">Начать заново</button>
+</div>
+
+<script>
+  // === Данные игры ===
+  const districts = [
+    {
+      id: 'north',
+      name: 'Европейский Север',
+      description: 'Богат лесными, рудными и водными ресурсами. Специализация: лесная, целлюлозно-бумажная промышленность, рыбный промысел, добыча алмазов и апатитов.'
+    },
+    {
+      id: 'northwest',
+      name: 'Северо-Запад',
+      description: 'Выгодное приморское положение, крупные порты. Специализация: машиностроение, судостроение, наука, туризм, транзитные перевозки.'
+    },
+    {
+      id: 'central',
+      name: 'Центральная Россия',
+      description: 'Крупнейший научный и транспортный узел страны. Специализация: точное машиностроение, текстильная промышленность, автомобилестроение, сфера услуг.'
+    },
+    {
+      id: 'volga',
+      name: 'Поволжье',
+      description: 'Крупные запасы нефти и газа, плодородные земли. Специализация: нефтегазовая и химическая промышленность, автомобилестроение, сельское хозяйство.'
+    },
+    {
+      id: 'caucasus',
+      name: 'Северный Кавказ',
+      description: 'Тёплый климат, горные ландшафты, минеральные источники. Специализация: рекреационное хозяйство, сельское хозяйство, цветная металлургия.'
+    },
+    {
+      id: 'ural',
+      name: 'Урал',
+      description: 'Богат рудами, природным газом, лесами. Специализация: чёрная и цветная металлургия, тяжёлое машиностроение, химическая промышленность.'
+    },
+    {
+      id: 'westsiberia',
+      name: 'Западная Сибирь',
+      description: 'Крупнейшая нефтегазоносная провинция страны, значительные запасы угля и леса. Специализация: добыча нефти, газа, угля, лесная промышленность.'
+    },
+    {
+      id: 'eastsiberia',
+      name: 'Восточная Сибирь',
+      description: 'Огромные гидроэнергетические ресурсы, руды цветных металлов, лес. Специализация: colourная металлургия, гидроэнергетика, лесная промышленность.'
+    },
+    {
+      id: 'fareast',
+      name: 'Дальний Восток',
+      description: 'Богат рыбой, лесом, золотом, алмазами. Специализация: рыбная промышленность, лесозаготовка, добыча драгоценных металлов и алмазов.'
+    }
+  ];
+
+  // === Состояние игры ===
+  let matchedCount = 0;
+  let errorCount = 0;
+  let startTime = null;
+  let timerInterval = null;
+  let gameFinished = false;
+
+  // === DOM-элементы ===
+  const cardsList = document.getElementById('cardsList');
+  const descriptionsList = document.getElementById('descriptionsList');
+  const progressEl = document.getElementById('progress');
+  const errorsEl = document.getElementById('errors');
+  const timerEl = document.getElementById('timer');
+  const finalScreen = document.getElementById('finalScreen');
+  const finalTime = document.getElementById('finalTime');
+  const finalErrors = document.getElementById('finalErrors');
+  const restartBtn = document.getElementById('restartBtn');
+
+  // === Web Audio API: звуки ===
+  let audioCtx = null;
+
+  function initAudio() {
+    if (!audioCtx) {
+      try {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {
+        console.warn('Web Audio API недоступен');
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function playTone(frequency, duration, type = 'sine', volume = 0.2, startTimeOffset = 0) {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = frequency;
+    gain.gain.setValueAtTime(0, audioCtx.currentTime + startTimeOffset);
+    gain.gain.linearRampToValueAtTime(volume, audioCtx.currentTime + startTimeOffset + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + startTimeOffset + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + startTimeOffset);
+    osc.stop(audioCtx.currentTime + startTimeOffset + duration);
+  }
+
+  function playSuccessSound() {
+    initAudio();
+    playTone(523.25, 0.15, 'sine', 0.25, 0);       // C5
+    playTone(659.25, 0.15, 'sine', 0.25, 0.1);     // E5
+    playTone(783.99, 0.25, 'sine', 0.25, 0.2);     // G5
+  }
+
+  function playErrorSound() {
+    initAudio();
+    playTone(200, 0.2, 'sawtooth', 0.15, 0);
+    playTone(150, 0.3, 'sawtooth', 0.15, 0.1);
+  }
+
+  function playFinishSound() {
+    initAudio();
+    playTone(523.25, 0.15, 'sine', 0.25, 0);
+    playTone(659.25, 0.15, 'sine', 0.25, 0.15);
+    playTone(783.99, 0.15, 'sine', 0.25, 0.3);
+    playTone(1046.5, 0.4, 'sine', 0.25, 0.45);
+  }
+
+  // === Перемешивание массива ===
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // === Форматирование времени ===
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+    const s = (seconds % 60).toString().padStart(2, '0');
+    return m + ':' + s;
+  }
+
+  // === Таймер ===
+  function startTimer() {
+    startTime = Date.now();
+    timerInterval = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      timerEl.textContent = '⏱ ' + formatTime(elapsed);
+    }, 1000);
+  }
+
+  function stopTimer() {
+    clearInterval(timerInterval);
+  }
+
+  function getElapsedTime() {
+    return Math.floor((Date.now() - startTime) / 1000);
+  }
+
+  // === Инициализация игры ===
+  function initGame() {
+    matchedCount = 0;
+    errorCount = 0;
+    gameFinished = false;
+    stopTimer();
+
+    cardsList.innerHTML = '';
+    descriptionsList.innerHTML = '';
+
+    updateProgress();
+    errorsEl.textContent = 'Ошибок: 0';
+    timerEl.textContent = '⏱ 00:00';
+
+    // Перемешиваем карточки
+    const shuffledCards = shuffle(districts);
+    shuffledCards.forEach(d => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.id = d.id;
+      card.textContent = d.name;
+      cardsList.appendChild(card);
+      attachDragHandlers(card);
+    });
+
+    // Описания в исходном порядке
+    districts.forEach((d, idx) => {
+      const slot = document.createElement('div');
+      slot.className = 'description-slot';
+      slot.dataset.id = d.id;
+      slot.innerHTML = '<span class="slot-label">' + (idx + 1) + '.</span> ' + d.description;
+      descriptionsList.appendChild(slot);
+    });
+
+    startTimer();
+  }
+
+  function updateProgress() {
+    progressEl.textContent = 'Собрано ' + matchedCount + ' из ' + districts.length;
+  }
+
+  // === Drag-and-Drop через Pointer Events ===
+  let activeCard = null;
+  let offsetX = 0;
+  let offsetY = 0;
+  let originalRect = null;
+  let currentHoverSlot = null;
+
+  function attachDragHandlers(card) {
+    card.addEventListener('pointerdown', onPointerDown);
+  }
+
+  function onPointerDown(e) {
+    if (gameFinished) return;
+    const card = e.currentTarget;
+    if (card.classList.contains('matched')) return;
+
+    initAudio(); // Активируем аудио по первому взаимодействию
+
+    e.preventDefault();
+    card.setPointerCapture(e.pointerId);
+
+    const rect = card.getBoundingClientRect();
+    originalRect = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    offsetX = e.clientX - rect.left;
+    offsetY = e.clientY - rect.top;
+
+    // Фиксируем позицию и переносим в body для свободного перемещения
+    card.style.position = 'fixed';
+    card.style.left = rect.left + 'px';
+    card.style.top = rect.top + 'px';
+    card.style.width = rect.width + 'px';
+    card.style.margin = '0';
+    card.style.zIndex = '1000';
+    document.body.appendChild(card);
+
+    card.classList.add('dragging');
+    activeCard = card;
+
+    card.addEventListener('pointermove', onPointerMove);
+    card.addEventListener('pointerup', onPointerUp);
+    card.addEventListener('pointercancel', onPointerUp);
+  }
+
+  function onPointerMove(e) {
+    if (!activeCard) return;
+    e.preventDefault();
+    const x = e.clientX - offsetX;
+    const y = e.clientY - offsetY;
+    activeCard.style.left = x + 'px';
+    activeCard.style.top = y + 'px';
+
+    // Подсветка слота под курсором
+    const slotUnder = getSlotUnderPointer(e.clientX, e.clientY);
+    if (slotUnder !== currentHoverSlot) {
+      if (currentHoverSlot) currentHoverSlot.classList.remove('hover');
+      if (slotUnder && !slotUnder.classList.contains('correct')) {
+        slotUnder.classList.add('hover');
+      }
+      currentHoverSlot = slotUnder;
+    }
+  }
+
+  function onPointerUp(e) {
+    if (!activeCard) return;
+    e.preventDefault();
+
+    const card = activeCard;
+    card.classList.remove('dragging');
+
+    // Убираем подсветку
+    if (currentHoverSlot) {
+      currentHoverSlot.classList.remove('hover');
+      currentHoverSlot = null;
+    }
+
+    const slot = getSlotUnderPointer(e.clientX, e.clientY);
+
+    if (slot && !slot.classList.contains('correct')) {
+      if (slot.dataset.id === card.dataset.id) {
+        // Правильный ответ
+        onCorrectMatch(card, slot);
+      } else {
+        // Неправильный ответ
+        onWrongMatch(card, slot);
+      }
+    } else {
+      // Возврат на место
+      returnCardToOriginalPosition(card);
+    }
+
+    card.removeEventListener('pointermove', onPointerMove);
+    card.removeEventListener('pointerup', onPointerUp);
+    card.removeEventListener('pointercancel', onPointerUp);
+    activeCard = null;
+  }
+
+  function getSlotUnderPointer(x, y) {
+    // Временно скрываем карточку, чтобы elementFromPoint нашёл слот под ней
+    if (activeCard) {
+      activeCard.style.pointerEvents = 'none';
+    }
+    const el = document.elementFromPoint(x, y);
+    if (activeCard) {
+      activeCard.style.pointerEvents = 'auto';
+    }
+    if (!el) return null;
+    const slot = el.closest('.description-slot');
+    return slot;
+  }
+
+  function onCorrectMatch(card, slot) {
+    playSuccessSound();
+
+    // Позиционируем карточку поверх слота
+    const slotRect = slot.getBoundingClientRect();
+    card.style.position = 'absolute';
+    card.style.left = '0';
+    card.style.top = '0';
+    card.style.width = '100%';
+    card.style.margin = '0';
+    card.style.zIndex = '';
+
+    // Переносим карточку внутрь слота
+    slot.style.position = 'relative';
+    slot.appendChild(card);
+
+    card.classList.add('matched');
+    slot.classList.add('correct');
+
+    matchedCount++;
+    updateProgress();
+
+    if (matchedCount === districts.length) {
+      setTimeout(finishGame, 600);
+    }
+  }
+
+  function onWrongMatch(card, slot) {
+    playErrorSound();
+    errorCount++;
+    errorsEl.textContent = 'Ошибок: ' + errorCount;
+
+    slot.classList.add('wrong');
+    setTimeout(() => slot.classList.remove('wrong'), 600);
+
+    returnCardToOriginalPosition(card);
+  }
+
+  function returnCardToOriginalPosition(card) {
+    // Возвращаем карточку в список карточек
+    card.style.position = '';
+    card.style.left = '';
+    card.style.top = '';
+    card.style.width = '';
+    card.style.margin = '';
+    card.style.zIndex = '';
+
+    cardsList.appendChild(card);
+    card.classList.add('returning');
+    setTimeout(() => card.classList.remove('returning'), 500);
+  }
+
+  // === Завершение игры ===
+  function finishGame() {
+    gameFinished = true;
+    stopTimer();
+    playFinishSound();
+
+    const elapsed = getElapsedTime();
+    finalTime.textContent = formatTime(elapsed);
+    finalErrors.textContent = errorCount;
+    finalScreen.classList.add('visible');
+  }
+
+  // === Перезапуск ===
+  restartBtn.addEventListener('click', () => {
+    finalScreen.classList.remove('visible');
+    initGame();
+  });
+
+  // === Запуск ===
+  initGame();
+</script>
+
+</body>
+</html>
